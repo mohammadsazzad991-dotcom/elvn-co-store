@@ -961,12 +961,47 @@ function showAdminDashboard() {
 
       <h2 style="margin:30px 0 15px;">All Products</h2>
       <div id="adminProductList">Loading products...</div>
+      <h2 style="margin:35px 0 15px;">Customer Orders</h2>
+<div id="adminOrderList">Loading orders...</div>
     </div>
   `;
 
-  loadAdminProducts();
+   loadAdminProducts();
+  loadAdminOrders();
 }
+async function loadAdminOrders() {
+  const box = document.getElementById("adminOrderList");
+  box.innerHTML = "Loading orders...";
 
+  const { data, error } = await db
+    .from("orders")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    box.innerHTML = "Error: " + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    box.innerHTML = "No orders yet.";
+    return;
+  }
+
+  box.innerHTML = data.map(order => `
+    <div style="background:white;padding:18px;margin-bottom:15px;border-radius:10px;">
+      <h3>${escapeHTML(order.customer_name)}</h3>
+      <p>Phone: ${escapeHTML(order.phone)}</p>
+      <p>Address: ${escapeHTML(order.address)}</p>
+      <p>Area: ${escapeHTML(order.delivery_area)}</p>
+      <p>Product Total: ৳${Number(order.total_amount) - Number(order.delivery_charge)}</p>
+      <p>Delivery: ৳${order.delivery_charge}</p>
+      <p>TrxID: ${escapeHTML(order.payment_trxid)}</p>
+      <p>Status: ${escapeHTML(order.status)}</p>
+      <p>Items: ${escapeHTML(JSON.stringify(order.items))}</p>
+    </div>
+  `).join("");
+}
 async function addProduct() {
   const product = {
     name: document.getElementById("pName").value.trim(),
