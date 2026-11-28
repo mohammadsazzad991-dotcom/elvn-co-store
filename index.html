@@ -989,7 +989,7 @@ async function loadAdminOrders() {
   }
 
   box.innerHTML = data.map(order => `
-    <div style="background:white;padding:18px;margin-bottom:15px;border-radius:10px;">
+    <div style="background:white;padding:20px;margin-bottom:15px;border-radius:10px;border:1px solid #ddd;">
       <h3>${escapeHTML(order.customer_name)}</h3>
       <p>Phone: ${escapeHTML(order.phone)}</p>
       <p>Address: ${escapeHTML(order.address)}</p>
@@ -997,10 +997,42 @@ async function loadAdminOrders() {
       <p>Product Total: ৳${Number(order.total_amount) - Number(order.delivery_charge)}</p>
       <p>Delivery: ৳${order.delivery_charge}</p>
       <p>TrxID: ${escapeHTML(order.payment_trxid)}</p>
-      <p>Status: ${escapeHTML(order.status)}</p>
       <p>Items: ${escapeHTML(JSON.stringify(order.items))}</p>
+
+      <p style="margin:12px 0;"><b>Status: ${escapeHTML(order.status)}</b></p>
+
+      <button onclick="updateOrderStatus('${order.id}', 'confirmed')"
+        style="padding:10px 15px;background:#137333;color:white;border:0;border-radius:5px;">
+        CONFIRM ORDER
+      </button>
+
+      <button onclick="updateOrderStatus('${order.id}', 'cancelled')"
+        style="padding:10px 15px;background:#b42318;color:white;border:0;border-radius:5px;margin-left:5px;">
+        CANCEL ORDER
+      </button>
     </div>
   `).join("");
+}
+
+async function updateOrderStatus(orderId, newStatus) {
+  const action = newStatus === "confirmed" ? "confirm" : "cancel";
+
+  if (!confirm("Are you sure you want to " + action + " this order?")) {
+    return;
+  }
+
+  const { error } = await db
+    .from("orders")
+    .update({ status: newStatus })
+    .eq("id", orderId);
+
+  if (error) {
+    alert("Update Error: " + error.message);
+    return;
+  }
+
+  alert("Order status updated!");
+  loadAdminOrders();
 }
 async function addProduct() {
   const product = {
