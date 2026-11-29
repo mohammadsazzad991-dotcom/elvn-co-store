@@ -993,6 +993,7 @@ function showAdminDashboard() {
   loadAdminOrders();
 }
 
+
 async function loadAdminOrders() {
   const box = document.getElementById("adminOrderList");
   if (!box) return;
@@ -1017,6 +1018,50 @@ async function loadAdminOrders() {
   document.getElementById("confirmedOrders").textContent =
     orders.filter(o => o.status === "confirmed").length;
 
+  // Save and check which orders have been seen
+  const storageKey = "elvn_seen_order_ids_v1";
+  let seenIds = [];
+
+  try {
+    const saved = localStorage.getItem(storageKey);
+
+    if (saved === null) {
+      seenIds = orders.map(o => o.id);
+      localStorage.setItem(storageKey, JSON.stringify(seenIds));
+    } else {
+      seenIds = JSON.parse(saved);
+      if (!Array.isArray(seenIds)) seenIds = [];
+    }
+  } catch (e) {
+    seenIds = [];
+  }
+
+  const newOrders = orders.filter(o => !seenIds.includes(o.id));
+
+  // New Orders notification bar
+  let notice = document.getElementById("newOrderNotice");
+
+  if (!notice) {
+    notice = document.createElement("div");
+    notice.id = "newOrderNotice";
+    box.parentNode.insertBefore(notice, box);
+  }
+
+  notice.style.cssText =
+    "background:white;padding:18px;margin:15px 0;border-radius:10px;border:1px solid #ddd;";
+
+  notice.innerHTML = `
+    <h3>🔔 NEW ORDERS
+      <span style="background:#b42318;color:white;padding:4px 10px;border-radius:15px;">
+        ${newOrders.length} NEW
+      </span>
+    </h3>
+    <button onclick="markAllOrdersSeen()"
+      style="margin-top:12px;padding:10px 15px;background:#031308;color:white;border:0;border-radius:5px;">
+      MARK ALL AS SEEN
+    </button>
+  `;
+
   if (!orders.length) {
     box.innerHTML = "No orders yet.";
     return;
@@ -1025,6 +1070,8 @@ async function loadAdminOrders() {
   box.innerHTML = orders.map(order => {
     const productTotal =
       Number(order.total_amount) - Number(order.delivery_charge);
+
+    const isNew = !seenIds.includes(order.id);
 
     const phone = String(order.phone || "");
     const digits = phone.replace(/\D/g, "");
@@ -1042,7 +1089,10 @@ async function loadAdminOrders() {
 
     return `
       <div style="background:white;padding:20px;margin-bottom:15px;border-radius:10px;border:1px solid #ddd;">
-        <h3>${escapeHTML(order.customer_name)}</h3>
+
+        ${isNew ? '<span style="background:#b42318;color:white;padding:5px 10px;border-radius:5px;">NEW ORDER</span>' : ''}
+
+        <h3 style="margin-top:10px;">${escapeHTML(order.customer_name)}</h3>
         <p>Phone: ${escapeHTML(order.phone)}</p>
         <p>Address: ${escapeHTML(order.address)}</p>
         <p>Area: ${escapeHTML(order.delivery_area)}</p>
@@ -1081,6 +1131,28 @@ async function loadAdminOrders() {
     `;
   }).join("");
 }
+
+async function markAllOrdersSeen() {
+  const { data, error } = await db
+    .from("orders")
+    .select("id");
+
+  if (error) {
+    alert("Error: " + error.message);
+    return;
+  }
+
+  const ids = (data || []).map(order => order.id);
+
+  localStorage.setItem(
+    "elvn_seen_order_ids_v1",
+    JSON.stringify(ids)
+  );
+
+  alert("All orders marked as seen!");
+  loadAdminOrders();
+}
+
 
 async function updateOrderStatus(orderId, newStatus) {
   const action = newStatus === "confirmed" ? "confirm" : "cancel";
