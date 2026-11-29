@@ -32,7 +32,7 @@
   margin-bottom: 12px;
 }
 
-.collection-heading h2 {
+.section .collection-heading h2 {
   font-size: 32px;
   letter-spacing: 2px;
   color: #031308;
@@ -509,12 +509,11 @@ body.cart-open::before {
     gap: 8px;
   }
 
- .hanging-item {
+  .hanging-item {
   width: 145px;
   height: 270px;
 }
-  }
-}  
+}
  </style>
 </head>
 <body>
@@ -855,106 +854,213 @@ function escapeHTML(value) {
     "'": "&#39;"
   })[c]);
 }
-  async function loadProducts() {
-    const container = document.getElementById("products");
+async function loadProducts() {
+  const container = document.getElementById("products");
+  const filterBox = document.getElementById("categoryFilters");
 
-    const { data, error } = await db
-      .from("products")
-      .select("*")
-     
-    
+  const { data, error } = await db
+    .from("products")
+    .select("*");
 
-   if (error) {
-  container.innerHTML = "<p>ERROR: " + escapeHTML(error.message) + "</p>";
-  return;
-}
-
-    if (!data || data.length === 0) {
-      container.innerHTML = "<p class='muted'>New collection coming soon.</p>";
-      return;
-    }
-
-   
-container.innerHTML = data.map(p => {
-  const images = Array.isArray(p.images) && p.images.length
-    ? p.images
-    : [p.image_url].filter(Boolean);
-
-  return `
-    <div class="product">
-     <img
-  class="product-main-image"
-  src="${escapeHTML(images[0] || '')}"
-  alt="${escapeHTML(p.name)}"
-  style="width:100%;height:350px;object-fit:contain;object-position:center;background:#ffffff;"
-  onerror="this.style.display='none'"
->
-
-      <div class="product-thumbnails" style="display:flex;gap:8px;margin:10px 0;">
-        ${images.map((img, i) => `
-          <img
-            class="product-thumb"
-            data-src="${escapeHTML(img)}"
-            src="${escapeHTML(img)}"
-            alt="Product image ${i + 1}"
-            style="width:55px;height:55px;object-fit:contain;cursor:pointer;border:1px solid #ccc;border-radius:4px;background:white;"
-          >
-        `).join("")}
-      </div>
-
-      <div class="info">
-        <h3>${escapeHTML(p.name)}</h3>
-        <p class="price">৳${p.price}</p>
-        
-<div style="margin:12px 0;">
-  <label>SELECT SIZE</label>
-  <select class="product-size" style="width:100%;padding:10px;margin-top:5px;">
-    ${(Array.isArray(p.sizes) && p.sizes.length ? p.sizes : ["One Size"]).map(size => `
-      <option value="${escapeHTML(size)}">${escapeHTML(size)}</option>
-    `).join("")}
-  </select>
-
-  <label style="display:block;margin-top:12px;">QUANTITY</label>
-  <input
-    class="product-quantity"
-    type="number"
-    min="1"
-    value="1"
-    style="width:100%;padding:10px;margin-top:5px;"
-  >
-</div>
-
-       <button class="add" onclick="addToCart('${p.id}', this)">ADD TO CART</button>
-      </div>
-    </div>
-  `;
-}).join("");
-
-container.querySelectorAll(".product-thumb").forEach(thumb => {
-  thumb.addEventListener("click", function() {
-    const mainImage = this.closest(".product")
-      .querySelector(".product-main-image");
-
-    mainImage.src = this.dataset.src;
-  });
-});
-
-container.querySelectorAll(".product-main-image").forEach((mainImage, index) => {
-  const product = data[index];
-
-  const images = Array.isArray(product.images) && product.images.length
-    ? product.images
-    : [product.image_url].filter(Boolean);
-
-  mainImage.addEventListener("click", function() {
-    const currentImage = this.getAttribute("src");
-    const currentIndex = Math.max(0, images.indexOf(currentImage));
-
-    openGallery(images, currentIndex);
-  });
-});
-    window.productsData = data;
+  if (error) {
+    container.innerHTML = "<p>ERROR: " + escapeHTML(error.message) + "</p>";
+    return;
   }
+
+  if (!data || data.length === 0) {
+    container.innerHTML = "<p class='muted'>New collection coming soon.</p>";
+    if (filterBox) filterBox.innerHTML = "";
+    return;
+  }
+
+  window.productsData = data;
+
+  // CATEGORY NAME NORMALIZE
+  function categoryKey(value) {
+    const name = String(value || "").trim().toLowerCase();
+
+    const aliases = {
+      "t-shirt": "t-shirts",
+      "t shirts": "t-shirts",
+      "tshirt": "t-shirts",
+      "t-shirts": "t-shirts",
+      "shirt": "shirts",
+      "shirts": "shirts",
+      "hoodie": "hoodies",
+      "hoodies": "hoodies",
+      "baggy jean": "baggy jeans",
+      "baggy jeans": "baggy jeans",
+      "henley": "henley",
+      "polo": "polo shirts",
+      "polo shirt": "polo shirts",
+      "polo shirts": "polo shirts",
+      "cargo": "cargo pants",
+      "cargo pant": "cargo pants",
+      "cargo pants": "cargo pants",
+      "sweatshirt": "sweatshirts",
+      "sweatshirts": "sweatshirts"
+    };
+
+    return aliases[name] || name || "other";
+  }
+
+  const categoryLabels = {
+    "t-shirts": "T-SHIRTS",
+    "shirts": "SHIRTS",
+    "baggy jeans": "BAGGY JEANS",
+    "hoodies": "HOODIES",
+    "henley": "HENLEY",
+    "polo shirts": "POLO SHIRTS",
+    "cargo pants": "CARGO PANTS",
+    "sweatshirts": "SWEATSHIRTS",
+    "other": "OTHER"
+  };
+
+  const categoryOrder = [
+    "t-shirts",
+    "shirts",
+    "baggy jeans",
+    "hoodies",
+    "henley",
+    "polo shirts",
+    "cargo pants",
+    "sweatshirts",
+    "other"
+  ];
+
+  const availableCategories = [
+    ...new Set(data.map(p => categoryKey(p.category)))
+  ];
+
+  const sortedCategories = categoryOrder.filter(
+    category => availableCategories.includes(category)
+  );
+
+  availableCategories.forEach(category => {
+    if (!sortedCategories.includes(category)) {
+      sortedCategories.push(category);
+    }
+  });
+
+  let activeCategory = "all";
+
+  function renderProducts(category) {
+    const filteredData = category === "all"
+      ? data
+      : data.filter(p => categoryKey(p.category) === category);
+
+    container.innerHTML = filteredData.map(p => {
+      const images = Array.isArray(p.images) && p.images.length
+        ? p.images
+        : [p.image_url].filter(Boolean);
+
+      return `
+       <div class="product" data-product-id="${escapeHTML(p.id)}">
+          <img
+            class="product-main-image"
+            src="${escapeHTML(images[0] || '')}"
+            alt="${escapeHTML(p.name)}"
+            style="width:100%;height:350px;object-fit:contain;object-position:center;background:#ffffff;"
+            onerror="this.style.display='none'"
+          >
+
+          <div class="product-thumbnails" style="display:flex;gap:8px;margin:10px 0;">
+            ${images.map((img, i) => `
+              <img
+                class="product-thumb"
+                data-src="${escapeHTML(img)}"
+                src="${escapeHTML(img)}"
+                alt="Product image ${i + 1}"
+                style="width:55px;height:55px;object-fit:contain;cursor:pointer;border:1px solid #ccc;border-radius:4px;background:white;"
+              >
+            `).join("")}
+          </div>
+
+          <div class="info">
+            <h3>${escapeHTML(p.name)}</h3>
+            <p class="price">৳${p.price}</p>
+
+            <div style="margin:12px 0;">
+              <label>SELECT SIZE</label>
+              <select class="product-size" style="width:100%;padding:10px;margin-top:5px;">
+                ${(Array.isArray(p.sizes) && p.sizes.length ? p.sizes : ["One Size"]).map(size => `
+                  <option value="${escapeHTML(size)}">${escapeHTML(size)}</option>
+                `).join("")}
+              </select>
+
+              <label style="display:block;margin-top:12px;">QUANTITY</label>
+              <input
+                class="product-quantity"
+                type="number"
+                min="1"
+                value="1"
+                style="width:100%;padding:10px;margin-top:5px;"
+              >
+            </div>
+
+            <button class="add" onclick="addToCart('${p.id}', this)">ADD TO CART</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    // THUMBNAIL CLICK
+    container.querySelectorAll(".product-thumb").forEach(thumb => {
+      thumb.addEventListener("click", function() {
+        const mainImage = this.closest(".product")
+          .querySelector(".product-main-image");
+
+        mainImage.src = this.dataset.src;
+      });
+    });
+
+    // IMAGE GALLERY
+    container.querySelectorAll(".product-main-image").forEach(mainImage => {
+      mainImage.addEventListener("click", function() {
+        const productElement = this.closest(".product");
+      const productId = productElement.dataset.productId;
+const product = filteredData.find(p => String(p.id) === productId);
+
+        if (!product) return;
+
+        const images = Array.isArray(product.images) && product.images.length
+          ? product.images
+          : [product.image_url].filter(Boolean);
+
+        const currentImage = this.getAttribute("src");
+        const currentIndex = Math.max(0, images.indexOf(currentImage));
+
+        openGallery(images, currentIndex);
+      });
+    });
+  }
+
+  // CATEGORY BUTTONS
+  if (filterBox) {
+    filterBox.innerHTML = `
+      <button class="category-btn active" data-category="all">ALL</button>
+      ${sortedCategories.map(category => `
+        <button class="category-btn" data-category="${escapeHTML(category)}">
+          ${escapeHTML(categoryLabels[category] || category.toUpperCase())}
+        </button>
+      `).join("")}
+    `;
+
+    filterBox.querySelectorAll(".category-btn").forEach(button => {
+      button.addEventListener("click", function() {
+        activeCategory = this.dataset.category;
+
+        filterBox.querySelectorAll(".category-btn").forEach(btn => {
+          btn.classList.toggle("active", btn === this);
+        });
+
+        renderProducts(activeCategory);
+      });
+    });
+  }
+
+  renderProducts(activeCategory);
+}
 
 let galleryImages = [];
 let galleryIndex = 0;
