@@ -933,6 +933,7 @@ if (new URLSearchParams(window.location.search).has("admin")) {
 }
 // ELVN.CO ADMIN DASHBOARD
 
+
 function showAdminDashboard() {
   document.body.innerHTML = `
     <div style="min-height:100vh;background:#f5f7f5;font-family:Arial;padding:25px;">
@@ -941,11 +942,32 @@ function showAdminDashboard() {
         <button onclick="adminLogout()" style="padding:10px 18px;">LOGOUT</button>
       </header>
 
+      <h2 style="margin:25px 0 15px;">Order Dashboard</h2>
+
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <div style="background:white;padding:20px;border-radius:10px;flex:1;min-width:130px;">
+          <p>Total Orders</p>
+          <h2 id="totalOrders">0</h2>
+        </div>
+        <div style="background:white;padding:20px;border-radius:10px;flex:1;min-width:130px;">
+          <p>Pending Orders</p>
+          <h2 id="pendingOrders">0</h2>
+        </div>
+        <div style="background:white;padding:20px;border-radius:10px;flex:1;min-width:130px;">
+          <p>Confirmed Orders</p>
+          <h2 id="confirmedOrders">0</h2>
+        </div>
+      </div>
+
+      <button onclick="enableOrderNotifications()"
+        style="margin-top:15px;padding:12px;background:#137333;color:white;border:0;border-radius:5px;">
+        ENABLE NEW ORDER NOTIFICATIONS
+      </button>
+
       <h2 style="margin:30px 0 20px;">Manage Products</h2>
 
       <div style="background:white;padding:22px;border-radius:10px;max-width:650px;">
         <h3>Add New Product</h3>
-
         <input id="pName" placeholder="Product Name" style="width:100%;padding:12px;margin-top:12px;">
         <textarea id="pDescription" placeholder="Description" style="width:100%;padding:12px;margin-top:12px;"></textarea>
         <input id="pPrice" type="number" placeholder="Price (৳)" style="width:100%;padding:12px;margin-top:12px;">
@@ -961,16 +983,20 @@ function showAdminDashboard() {
 
       <h2 style="margin:30px 0 15px;">All Products</h2>
       <div id="adminProductList">Loading products...</div>
+
       <h2 style="margin:35px 0 15px;">Customer Orders</h2>
-<div id="adminOrderList">Loading orders...</div>
+      <div id="adminOrderList">Loading orders...</div>
     </div>
   `;
 
-   loadAdminProducts();
+  loadAdminProducts();
   loadAdminOrders();
 }
+
 async function loadAdminOrders() {
   const box = document.getElementById("adminOrderList");
+  if (!box) return;
+
   box.innerHTML = "Loading orders...";
 
   const { data, error } = await db
@@ -979,47 +1005,87 @@ async function loadAdminOrders() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    box.innerHTML = "Error: " + error.message;
+    box.innerHTML = "Error: " + escapeHTML(error.message);
     return;
   }
 
-  if (!data || data.length === 0) {
+  const orders = data || [];
+
+  document.getElementById("totalOrders").textContent = orders.length;
+  document.getElementById("pendingOrders").textContent =
+    orders.filter(o => o.status === "pending").length;
+  document.getElementById("confirmedOrders").textContent =
+    orders.filter(o => o.status === "confirmed").length;
+
+  if (!orders.length) {
     box.innerHTML = "No orders yet.";
     return;
   }
 
-  box.innerHTML = data.map(order => `
-    <div style="background:white;padding:20px;margin-bottom:15px;border-radius:10px;border:1px solid #ddd;">
-      <h3>${escapeHTML(order.customer_name)}</h3>
-      <p>Phone: ${escapeHTML(order.phone)}</p>
-      <p>Address: ${escapeHTML(order.address)}</p>
-      <p>Area: ${escapeHTML(order.delivery_area)}</p>
-      <p>Product Total: ৳${Number(order.total_amount) - Number(order.delivery_charge)}</p>
-      <p>Delivery: ৳${order.delivery_charge}</p>
-      <p>TrxID: ${escapeHTML(order.payment_trxid)}</p>
-      <p>Items: ${escapeHTML(JSON.stringify(order.items))}</p>
+  box.innerHTML = orders.map(order => {
+    const productTotal =
+      Number(order.total_amount) - Number(order.delivery_charge);
 
-      <p style="margin:12px 0;"><b>Status: ${escapeHTML(order.status)}</b></p>
+    const phone = String(order.phone || "");
+    const digits = phone.replace(/\D/g, "");
+    const whatsappNumber = digits.startsWith("880")
+      ? digits
+      : digits.startsWith("0")
+        ? "88" + digits
+        : digits;
 
-      <button onclick="updateOrderStatus('${order.id}', 'confirmed')"
-        style="padding:10px 15px;background:#137333;color:white;border:0;border-radius:5px;">
-        CONFIRM ORDER
-      </button>
+    const message = `Hello ${order.customer_name}, your ELVN.CO order ${order.id} is now ${order.status}. Thank you!`;
 
-      <button onclick="updateOrderStatus('${order.id}', 'cancelled')"
-        style="padding:10px 15px;background:#b42318;color:white;border:0;border-radius:5px;margin-left:5px;">
-        CANCEL ORDER
-      </button>
-    </div>
-  `).join("");
+    const whatsappLink =
+      "https://wa.me/" + whatsappNumber +
+      "?text=" + encodeURIComponent(message);
+
+    return `
+      <div style="background:white;padding:20px;margin-bottom:15px;border-radius:10px;border:1px solid #ddd;">
+        <h3>${escapeHTML(order.customer_name)}</h3>
+        <p>Phone: ${escapeHTML(order.phone)}</p>
+        <p>Address: ${escapeHTML(order.address)}</p>
+        <p>Area: ${escapeHTML(order.delivery_area)}</p>
+
+        <hr style="margin:12px 0;">
+
+        <p>Product Total: ৳${productTotal}</p>
+        <p>Delivery Charge: ৳${order.delivery_charge}</p>
+        <p><b>COD Amount: ৳${productTotal}</b></p>
+        <p>Delivery Payment TrxID: ${escapeHTML(order.payment_trxid)}</p>
+        <small>Note: TrxID is customer-submitted and not automatically verified.</small>
+
+        <p style="margin:12px 0;">Items: ${escapeHTML(JSON.stringify(order.items))}</p>
+        <p style="margin:12px 0;"><b>Status: ${escapeHTML(order.status)}</b></p>
+
+        <button onclick="updateOrderStatus('${order.id}', 'confirmed')"
+          style="padding:10px 15px;background:#137333;color:white;border:0;border-radius:5px;">
+          CONFIRM ORDER
+        </button>
+
+        <button onclick="updateOrderStatus('${order.id}', 'cancelled')"
+          style="padding:10px 15px;background:#b42318;color:white;border:0;border-radius:5px;margin:5px;">
+          CANCEL ORDER
+        </button>
+
+        <a href="${whatsappLink}" target="_blank" rel="noopener"
+          style="display:inline-block;padding:10px 15px;background:#128C7E;color:white;text-decoration:none;border-radius:5px;margin:5px;">
+          WHATSAPP CUSTOMER
+        </a>
+
+        <button onclick="deleteOrder('${order.id}')"
+          style="padding:10px 15px;background:#333;color:white;border:0;border-radius:5px;margin:5px;">
+          DELETE ORDER
+        </button>
+      </div>
+    `;
+  }).join("");
 }
 
 async function updateOrderStatus(orderId, newStatus) {
   const action = newStatus === "confirmed" ? "confirm" : "cancel";
 
-  if (!confirm("Are you sure you want to " + action + " this order?")) {
-    return;
-  }
+  if (!confirm("Are you sure you want to " + action + " this order?")) return;
 
   const { error } = await db
     .from("orders")
@@ -1034,6 +1100,87 @@ async function updateOrderStatus(orderId, newStatus) {
   alert("Order status updated!");
   loadAdminOrders();
 }
+
+async function deleteOrder(orderId) {
+  if (!confirm("Permanently delete this order?")) return;
+
+  const { error } = await db
+    .from("orders")
+    .delete()
+    .eq("id", orderId);
+
+  if (error) {
+    alert("Delete Error: " + error.message);
+    return;
+  }
+
+  alert("Order deleted!");
+  loadAdminOrders();
+}
+
+let orderNotificationStarted = false;
+let lastSeenOrderId = null;
+
+async function enableOrderNotifications() {
+  if (!("Notification" in window)) {
+    alert("Your browser does not support notifications.");
+    return;
+  }
+
+  const permission = await Notification.requestPermission();
+
+  if (permission !== "granted") {
+    alert("Please allow browser notifications.");
+    return;
+  }
+
+  if (orderNotificationStarted) {
+    alert("Order notifications are already enabled.");
+    return;
+  }
+
+  const { data, error } = await db
+    .from("orders")
+    .select("id")
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  if (error) {
+    alert("Notification Error: " + error.message);
+    return;
+  }
+
+  lastSeenOrderId = data && data.length ? data[0].id : null;
+  orderNotificationStarted = true;
+
+  alert("New order notifications enabled!");
+
+  setInterval(async () => {
+    const { data: latest, error: checkError } = await db
+      .from("orders")
+      .select("id, customer_name")
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (checkError || !latest || !latest.length) return;
+
+    if (lastSeenOrderId === null) {
+      lastSeenOrderId = latest[0].id;
+      return;
+    }
+
+    if (latest[0].id !== lastSeenOrderId) {
+      lastSeenOrderId = latest[0].id;
+
+      new Notification("New ELVN.CO Order!", {
+        body: "New order from " + latest[0].customer_name
+      });
+
+      loadAdminOrders();
+    }
+  }, 30000);
+}
+
 async function addProduct() {
   const product = {
     name: document.getElementById("pName").value.trim(),
