@@ -601,6 +601,51 @@ body.cart-open::before {
 
   window.addEventListener("resize", moveTrack);
 })();
+  
+// LOAD HANGING COLLECTION FROM SUPABASE
+
+async function loadHangingCollection() {
+  const track = document.getElementById("hangingTrack");
+  if (!track) return;
+
+  const { data, error } = await db
+    .from("hanging_collection")
+    .select("*")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true });
+
+  if (error) {
+    console.error("Hanging Collection Error:", error.message);
+    return;
+  }
+
+  if (!data || !data.length) return;
+
+  track.innerHTML = data.map(item => `
+    <div class="hanging-item">
+      <img
+        src="${escapeHTML(item.image_url)}"
+        alt="${escapeHTML(item.name)}"
+        loading="lazy"
+      >
+      <div style="text-align:center;color:white;font-size:12px;margin-top:5px;">
+        ${escapeHTML(item.name)}
+      </div>
+    </div>
+  `).join("");
+
+  track.querySelectorAll(".hanging-item").forEach(item => {
+    item.addEventListener("click", function () {
+      track.querySelectorAll(".hanging-item").forEach(cloth => {
+        cloth.classList.remove("active");
+      });
+      this.classList.add("active");
+    });
+  });
+}
+
+loadHangingCollection();
+
 function openCheckout() {
   if (!cart.length) {
     alert("Your cart is empty!");
