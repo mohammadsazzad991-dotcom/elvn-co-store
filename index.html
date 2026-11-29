@@ -282,7 +282,175 @@ body.cart-open::before {
 .cart-line.new-cart-item {
   animation: cartItemEnter 0.65s ease forwards;
 }
-  
+/* ELVN.CO PREMIUM HERO DESIGN */
+
+.hero {
+  min-height: 620px;
+  padding: 75px 6%;
+  background: linear-gradient(135deg, #031308, #10291a);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  overflow: hidden;
+  position: relative;
+}
+
+.hero-content {
+  flex: 1;
+  max-width: 500px;
+  z-index: 2;
+}
+
+.hero-tag {
+  color: #b6c9b8;
+  letter-spacing: 4px;
+  font-size: 12px;
+  margin-bottom: 22px;
+}
+
+.hero-content h1 {
+  font-size: clamp(42px, 6vw, 76px);
+  line-height: 1.05;
+  letter-spacing: 1px;
+}
+
+.hero-content p {
+  color: #c4d2c7;
+  margin-top: 22px;
+  line-height: 1.8;
+}
+
+.hero-shop-btn {
+  display: inline-block;
+  margin-top: 30px;
+  padding: 15px 27px;
+  background: white;
+  color: #031308;
+  text-decoration: none;
+  font-weight: bold;
+  letter-spacing: 1px;
+  border-radius: 3px;
+}
+
+.hanging-area {
+  flex: 1.2;
+  min-width: 0;
+  position: relative;
+  height: 440px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.hanging-area:active {
+  cursor: grabbing;
+}
+
+.hanger-rail {
+  position: absolute;
+  top: 55px;
+  left: 5%;
+  width: 90%;
+  height: 5px;
+  background: linear-gradient(90deg, #725b3c, #d1b68b, #725b3c);
+  border-radius: 10px;
+}
+
+.hanging-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: max-content;
+  min-width: 100%;
+  padding: 90px 35px 20px;
+  user-select: none;
+  will-change: transform;
+}
+
+.hanging-item {
+  width: 155px;
+  height: 285px;
+  flex-shrink: 0;
+  position: relative;
+  transform-origin: top center;
+  animation: clothSway 4s ease-in-out infinite;
+  transition: transform .4s ease, filter .4s ease;
+  cursor: pointer;
+}
+
+.hanging-item:nth-child(even) {
+  animation-delay: -2s;
+}
+
+.hanging-item::before {
+  content: "";
+  position: absolute;
+  top: -37px;
+  left: 50%;
+  width: 2px;
+  height: 38px;
+  background: #b69a70;
+}
+
+.hanging-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 12px rgba(0,0,0,.3));
+}
+
+.hanging-item.active {
+  transform: scale(1.16) translateY(-8px);
+  z-index: 5;
+  filter: brightness(1.12);
+}
+
+@keyframes clothSway {
+  0%, 100% { rotate: -2deg; }
+  50% { rotate: 2deg; }
+}
+
+@media(max-width: 700px) {
+  .hero {
+    min-height: auto;
+    padding: 55px 6% 30px;
+    flex-direction: column;
+    text-align: center;
+    gap: 15px;
+  }
+
+  .hero-content {
+    width: 100%;
+  }
+
+  .hanging-area {
+    width: 100%;
+    flex: none;
+    height: 330px;
+  }
+
+  .hanger-rail {
+    top: 35px;
+  }
+
+  .hanging-track {
+    padding-top: 65px;
+    gap: 8px;
+  }
+
+  .hanging-item {
+    width: 115px;
+    height: 225px;
+  }
+}  
  </style>
 </head>
 <body>
@@ -295,10 +463,47 @@ body.cart-open::before {
 </header>
 
 <section class="hero">
-  <h1>DEFINE YOUR STYLE.</h1>
-  <p>Modern Streetwear. Everyday Confidence.</p>
-</section>
 
+  <div class="hero-content">
+    <div class="hero-tag">ELVN.CO — NEW SEASON</div>
+
+    <h1>DEFINE<br>YOUR STYLE.</h1>
+
+    <p>
+      Discover premium everyday streetwear.
+      Designed for comfort. Made for confidence.
+    </p>
+
+    <a href="#products" class="hero-shop-btn">
+      SHOP COLLECTION →
+    </a>
+  </div>
+
+  <div class="hanging-area" id="hangingArea">
+    <div class="hanger-rail"></div>
+
+    <div class="hanging-track" id="hangingTrack">
+
+      <div class="hanging-item">
+        <img src="https://placehold.co/400x600/eeeeee/222222?text=T-SHIRT" alt="T-shirt">
+      </div>
+
+      <div class="hanging-item">
+        <img src="https://placehold.co/400x600/333333/ffffff?text=HOODIE" alt="Hoodie">
+      </div>
+
+      <div class="hanging-item">
+        <img src="https://placehold.co/400x600/d8d8d8/222222?text=JEANS" alt="Jeans">
+      </div>
+
+      <div class="hanging-item">
+        <img src="https://placehold.co/400x600/eeeeee/222222?text=HENLEY" alt="Henley">
+      </div>
+
+    </div>
+  </div>
+
+</section>
 <section class="section">
   <h2>NEW COLLECTION</h2>
   <div class="products" id="products">
@@ -347,6 +552,55 @@ body.cart-open::before {
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
  let cart = [];
+  // ELVN.CO HANGING CLOTHES INTERACTION
+
+(function () {
+  const area = document.getElementById("hangingArea");
+  const track = document.getElementById("hangingTrack");
+
+  if (!area || !track) return;
+
+  let isDragging = false;
+  let startX = 0;
+  let currentX = 0;
+
+  function moveTrack() {
+    const maxMove = Math.max(0, track.scrollWidth - area.clientWidth);
+    currentX = Math.min(0, Math.max(-maxMove, currentX));
+    track.style.transform = `translateX(${currentX}px)`;
+  }
+
+  area.addEventListener("pointerdown", function (e) {
+    isDragging = true;
+    startX = e.clientX - currentX;
+    area.setPointerCapture(e.pointerId);
+  });
+
+  area.addEventListener("pointermove", function (e) {
+    if (!isDragging) return;
+    currentX = e.clientX - startX;
+    moveTrack();
+  });
+
+  function stopDrag() {
+    isDragging = false;
+  }
+
+  area.addEventListener("pointerup", stopDrag);
+  area.addEventListener("pointercancel", stopDrag);
+
+  track.querySelectorAll(".hanging-item").forEach(item => {
+    item.addEventListener("click", function () {
+      track.querySelectorAll(".hanging-item").forEach(cloth => {
+        cloth.classList.remove("active");
+      });
+
+      this.classList.add("active");
+    });
+  });
+
+  window.addEventListener("resize", moveTrack);
+})();
 function openCheckout() {
   if (!cart.length) {
     alert("Your cart is empty!");
