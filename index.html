@@ -1827,9 +1827,8 @@ function showAdminDashboard() {
     <option value="sweatshirts">Sweatshirts</option>
   </select>
 
-  <label style="display:block;margin-top:15px;font-weight:bold;">Product Photo</label>
-  <input id="pImageFile" type="file" accept="image/*" style="width:100%;padding:12px;margin-top:8px;">
-
+ <label style="display:block;margin-top:15px;font-weight:bold;">Product Photos (Maximum 5)</label>
+<input id="pImageFile" type="file" accept="image/*" multiple style="width:100%;padding:12px;margin-top:8px;">
   <input id="pSizes" placeholder="Sizes (S,M,L,XL or 30,32,34)" style="width:100%;padding:12px;margin-top:12px;">
 
   <input id="pStock" type="number" placeholder="Stock Quantity" style="width:100%;padding:12px;margin-top:12px;">
@@ -2113,8 +2112,11 @@ async function enableOrderNotifications() {
 }
 
 
+
 async function addProduct() {
-  const file = document.getElementById("pImageFile").files[0];
+  const files = Array.from(
+    document.getElementById("pImageFile").files
+  );
 
   const product = {
     name: document.getElementById("pName").value.trim(),
@@ -2131,13 +2133,13 @@ async function addProduct() {
     return;
   }
 
-  if (!file) {
-    alert("Please select a product photo.");
+  if (files.length < 1 || files.length > 5) {
+    alert("Please select 1 to 5 product photos.");
     return;
   }
 
-  if (!file.type.startsWith("image/")) {
-    alert("Please select an image file.");
+  if (files.some(file => !file.type.startsWith("image/"))) {
+    alert("Please select image files only.");
     return;
   }
 
@@ -2146,20 +2148,29 @@ async function addProduct() {
   button.textContent = "UPLOADING...";
 
   try {
-    const fileName = Date.now() + "-" +
-      file.name.replace(/[^a-zA-Z0-9.-]/g, "-");
+    const imageUrls = [];
 
-    const { error: uploadError } = await db.storage
-      .from("product-images")
-      .upload(fileName, file);
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
 
-    if (uploadError) throw uploadError;
+      const fileName = Date.now() + "-" + i + "-" +
+        file.name.replace(/[^a-zA-Z0-9.-]/g, "-");
 
-    const { data: imageData } = db.storage
-      .from("product-images")
-      .getPublicUrl(fileName);
+      const { error: uploadError } = await db.storage
+        .from("product-images")
+        .upload(fileName, file);
 
-    product.image_url = imageData.publicUrl;
+      if (uploadError) throw uploadError;
+
+      const { data: imageData } = db.storage
+        .from("product-images")
+        .getPublicUrl(fileName);
+
+      imageUrls.push(imageData.publicUrl);
+    }
+
+    product.images = imageUrls;
+    product.image_url = imageUrls[0];
 
     const { error } = await db.from("products").insert([product]);
 
@@ -2174,6 +2185,7 @@ async function addProduct() {
     button.textContent = "ADD PRODUCT";
   }
 }
+
 
 async function loadAdminProducts() {
   const box = document.getElementById("adminProductList");
