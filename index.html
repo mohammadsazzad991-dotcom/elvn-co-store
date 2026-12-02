@@ -1805,20 +1805,40 @@ function showAdminDashboard() {
 
       <h2 style="margin:30px 0 20px;">Manage Products</h2>
 
-      <div style="background:white;padding:22px;border-radius:10px;max-width:650px;">
-        <h3>Add New Product</h3>
-        <input id="pName" placeholder="Product Name" style="width:100%;padding:12px;margin-top:12px;">
-        <textarea id="pDescription" placeholder="Description" style="width:100%;padding:12px;margin-top:12px;"></textarea>
-        <input id="pPrice" type="number" placeholder="Price (৳)" style="width:100%;padding:12px;margin-top:12px;">
-        <input id="pCategory" placeholder="Category" style="width:100%;padding:12px;margin-top:12px;">
-        <input id="pImage" placeholder="Image URL" style="width:100%;padding:12px;margin-top:12px;">
-        <input id="pSizes" placeholder="Sizes (S,M,L,XL)" style="width:100%;padding:12px;margin-top:12px;">
-        <input id="pStock" type="number" placeholder="Stock" style="width:100%;padding:12px;margin-top:12px;">
+     
+<div style="background:white;padding:22px;border-radius:10px;max-width:650px;">
+  <h3>Add New Product</h3>
 
-        <button onclick="addProduct()" style="margin-top:15px;padding:13px 22px;background:#031308;color:white;border:0;border-radius:5px;">
-          ADD PRODUCT
-        </button>
-      </div>
+  <input id="pName" placeholder="Product Name" style="width:100%;padding:12px;margin-top:12px;">
+
+  <textarea id="pDescription" placeholder="Product Description" style="width:100%;padding:12px;margin-top:12px;"></textarea>
+
+  <input id="pPrice" type="number" placeholder="Price (৳)" style="width:100%;padding:12px;margin-top:12px;">
+
+  <select id="pCategory" style="width:100%;padding:12px;margin-top:12px;">
+    <option value="">Select Category</option>
+    <option value="t-shirts">T-Shirts</option>
+    <option value="shirts">Shirts</option>
+    <option value="baggy jeans">Baggy Jeans</option>
+    <option value="hoodies">Hoodies</option>
+    <option value="henley">Henley</option>
+    <option value="polo shirts">Polo Shirts</option>
+    <option value="cargo pants">Cargo Pants</option>
+    <option value="sweatshirts">Sweatshirts</option>
+  </select>
+
+  <label style="display:block;margin-top:15px;font-weight:bold;">Product Photo</label>
+  <input id="pImageFile" type="file" accept="image/*" style="width:100%;padding:12px;margin-top:8px;">
+
+  <input id="pSizes" placeholder="Sizes (S,M,L,XL or 30,32,34)" style="width:100%;padding:12px;margin-top:12px;">
+
+  <input id="pStock" type="number" placeholder="Stock Quantity" style="width:100%;padding:12px;margin-top:12px;">
+
+  <button onclick="addProduct()" style="margin-top:15px;padding:13px 22px;background:#031308;color:white;border:0;border-radius:5px;">
+    ADD PRODUCT
+  </button>
+</div>
+
 
       <h2 style="margin:30px 0 15px;">All Products</h2>
       <div id="adminProductList">Loading products...</div>
@@ -2092,31 +2112,67 @@ async function enableOrderNotifications() {
   }, 30000);
 }
 
+
 async function addProduct() {
+  const file = document.getElementById("pImageFile").files[0];
+
   const product = {
     name: document.getElementById("pName").value.trim(),
     description: document.getElementById("pDescription").value.trim(),
     price: Number(document.getElementById("pPrice").value),
-    category: document.getElementById("pCategory").value.trim(),
-    image_url: document.getElementById("pImage").value.trim(),
-    sizes: document.getElementById("pSizes").value.split(",").map(s => s.trim()).filter(Boolean),
+    category: document.getElementById("pCategory").value,
+    sizes: document.getElementById("pSizes").value
+      .split(",").map(s => s.trim()).filter(Boolean),
     stock: Number(document.getElementById("pStock").value)
   };
 
-  if (!product.name || !product.price || !product.category) {
-    alert("Name, price and category are required.");
+  if (!product.name || !product.price || product.price <= 0 || !product.category) {
+    alert("Please enter product name, valid price and category.");
     return;
   }
 
-  const { error } = await db.from("products").insert([product]);
+  if (!file) {
+    alert("Please select a product photo.");
+    return;
+  }
 
-  if (error) {
+  if (!file.type.startsWith("image/")) {
+    alert("Please select an image file.");
+    return;
+  }
+
+  const button = document.querySelector('button[onclick="addProduct()"]');
+  button.disabled = true;
+  button.textContent = "UPLOADING...";
+
+  try {
+    const fileName = Date.now() + "-" +
+      file.name.replace(/[^a-zA-Z0-9.-]/g, "-");
+
+    const { error: uploadError } = await db.storage
+      .from("product-images")
+      .upload(fileName, file);
+
+    if (uploadError) throw uploadError;
+
+    const { data: imageData } = db.storage
+      .from("product-images")
+      .getPublicUrl(fileName);
+
+    product.image_url = imageData.publicUrl;
+
+    const { error } = await db.from("products").insert([product]);
+
+    if (error) throw error;
+
+    alert("Product added successfully!");
+    showAdminDashboard();
+
+  } catch (error) {
     alert("Error: " + error.message);
-    return;
+    button.disabled = false;
+    button.textContent = "ADD PRODUCT";
   }
-
-  alert("Product added successfully!");
-  showAdminDashboard();
 }
 
 async function loadAdminProducts() {
