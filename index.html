@@ -773,8 +773,11 @@ async function loadProducts() {
     return;
   }
 
-  const products = data || [];
-  window.productsData = products;
+const products = (data || []).sort((a, b) => {
+  return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+});
+
+window.productsData = products;
 
   function categoryKey(value) {
     const name = String(value || "").trim().toLowerCase();
@@ -1649,8 +1652,14 @@ function showAdminDashboard() {
     <option value="sweatshirts">Sweatshirts</option>
   </select>
 
- <label style="display:block;margin-top:15px;font-weight:bold;">Product Photos (Maximum 5)</label>
-<input id="pImageFile" type="file" accept="image/*" multiple style="width:100%;padding:12px;margin-top:8px;">
+<label style="display:block;margin-top:15px;font-weight:bold;">Product Photos (Select Multiple Photos)</label>
+<input id="pImageFile" type="file" accept="image/*" multiple
+onchange="previewProductImages(event)"
+style="width:100%;padding:12px;margin-top:8px;">
+<p style="font-size:12px;color:#666;margin-top:5px;">
+  Select up to 5 photos. Drag photos to change their order.
+</p>
+ <div id="productImagePreview" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px;"></div>
   <input id="pSizes" placeholder="Sizes (S,M,L,XL or 30,32,34)" style="width:100%;padding:12px;margin-top:12px;">
 
   <input id="pStock" type="number" placeholder="Stock Quantity" style="width:100%;padding:12px;margin-top:12px;">
@@ -1934,11 +1943,98 @@ async function enableOrderNotifications() {
 }
 
 
+let selectedProductFiles = [];
+let previewObjectUrls = [];
+
+function renderProductImagePreview() {
+  const preview = document.getElementById("productImagePreview");
+  if (!preview) return;
+
+  previewObjectUrls.forEach(url => URL.revokeObjectURL(url));
+  previewObjectUrls = [];
+
+  preview.innerHTML = "";
+
+  selectedProductFiles.forEach((file, index) => {
+    const url = URL.createObjectURL(file);
+    previewObjectUrls.push(url);
+
+    const item = document.createElement("div");
+
+    item.draggable = true;
+    item.dataset.index = index;
+
+    item.style.cssText =
+      "border:2px solid #ddd;border-radius:8px;padding:5px;background:white;cursor:grab;";
+
+    item.innerHTML = `
+      <img src="${url}"
+        style="width:100%;height:110px;object-fit:contain;">
+
+      <div style="text-align:center;font-size:12px;font-weight:bold;margin-top:5px;">
+        Photo ${index + 1} ${index === 0 ? "(MAIN)" : ""}
+      </div>
+    `;
+
+    item.addEventListener("dragstart", function(e) {
+      e.dataTransfer.setData("text/plain", String(index));
+      item.style.opacity = "0.4";
+    });
+
+    item.addEventListener("dragend", function() {
+      item.style.opacity = "1";
+    });
+
+    item.addEventListener("dragover", function(e) {
+      e.preventDefault();
+    });
+
+    item.addEventListener("drop", function(e) {
+      e.preventDefault();
+
+      const from = Number(e.dataTransfer.getData("text/plain"));
+      const to = Number(item.dataset.index);
+
+      if (from === to || !selectedProductFiles[from]) return;
+
+      const moved = selectedProductFiles.splice(from, 1)[0];
+      selectedProductFiles.splice(to, 0, moved);
+
+      renderProductImagePreview();
+    });
+
+    preview.appendChild(item);
+  });
+}
+
+
+function previewProductImages(event) {
+  const files = Array.from(event.target.files || []);
+
+  if (files.length > 5) {
+    alert("Maximum 5 photos allowed!");
+
+    event.target.value = "";
+    selectedProductFiles = [];
+    renderProductImagePreview();
+    return;
+  }
+
+  if (files.some(file => !file.type.startsWith("image/"))) {
+    alert("Please select image files only!");
+    event.target.value = "";
+    selectedProductFiles = [];
+    renderProductImagePreview();
+    return;
+  }
+
+  selectedProductFiles = files;
+  renderProductImagePreview();
+}
+
 
 async function addProduct() {
-  const files = Array.from(
-    document.getElementById("pImageFile").files
-  );
+  const files = [...selectedProductFiles];
 
   const product = {
     name: document.getElementById("pName").value.trim(),
@@ -1950,7 +2046,12 @@ async function addProduct() {
     stock: Number(document.getElementById("pStock").value)
   };
 
-  if (!product.name || !product.price || product.price <= 0 || !product.category) {
+  if (
+    !product.name ||
+    !Number.isFinite(product.price) ||
+    product.price <= 0 ||
+    !product.category
+  ) {
     alert("Please enter product name, valid price and category.");
     return;
   }
@@ -1965,9 +2066,16 @@ async function addProduct() {
     return;
   }
 
-  const button = document.querySelector('button[onclick="addProduct()"]');
+  const button = document.querySelector(
+    'button[onclick="addProduct()"]'
+  );
+
+  if (!button) return;
+
   button.disabled = true;
   button.textContent = "UPLOADING...";
+
+  const uploadedPaths = [];
 
   try {
     const imageUrls = [];
@@ -1975,14 +2083,22 @@ async function addProduct() {
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
 
-      const fileName = Date.now() + "-" + i + "-" +
-        file.name.replace(/[^a-zA-Z0-9.-]/g, "-");
+      const safeName = file.name.replace(
+        /[^a-zA-Z0-9.-]/g, "-"
+      );
+
+      const fileName =
+        Date.now() + "-" +
+        i + "-" +
+        safeName;
 
       const { error: uploadError } = await db.storage
         .from("product-images")
         .upload(fileName, file);
 
       if (uploadError) throw uploadError;
+
+      uploadedPaths.push(fileName);
 
       const { data: imageData } = db.storage
         .from("product-images")
@@ -1991,22 +2107,42 @@ async function addProduct() {
       imageUrls.push(imageData.publicUrl);
     }
 
+    // First photo becomes the main product photo
     product.images = imageUrls;
     product.image_url = imageUrls[0];
 
-    const { error } = await db.from("products").insert([product]);
+    const { error } = await db
+      .from("products")
+      .insert([product]);
 
     if (error) throw error;
 
     alert("Product added successfully!");
+
+    selectedProductFiles = [];
     showAdminDashboard();
 
   } catch (error) {
+    // Clean up uploaded photos if product creation fails
+    if (uploadedPaths.length) {
+      const { error: cleanupError } = await db.storage
+        .from("product-images")
+        .remove(uploadedPaths);
+
+      if (cleanupError) {
+        console.error("Image cleanup error:", cleanupError);
+      }
+    }
+
     alert("Error: " + error.message);
+
     button.disabled = false;
     button.textContent = "ADD PRODUCT";
   }
 }
+
+
+
 
 
 async function loadAdminProducts() {
