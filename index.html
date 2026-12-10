@@ -2013,41 +2013,106 @@ function renderProductImagePreview() {
 
         renderProductImagePreview();
       });
+item.classList.add("product-photo-item");
 
-    item.addEventListener("dragstart", function(e) {
-      e.dataTransfer.setData("text/plain", String(index));
-      item.style.opacity = "0.4";
-    });
+// PC drag
+item.addEventListener("dragstart", function(e) {
+  e.dataTransfer.setData("text/plain", String(index));
+  item.style.opacity = "0.4";
+});
 
-    item.addEventListener("dragend", function() {
-      item.style.opacity = "1";
-    });
+item.addEventListener("dragend", function() {
+  item.style.opacity = "1";
+});
 
-    item.addEventListener("dragover", function(e) {
-      e.preventDefault();
-    });
+item.addEventListener("dragover", function(e) {
+  e.preventDefault();
+});
 
-    item.addEventListener("drop", function(e) {
-      e.preventDefault();
+item.addEventListener("drop", function(e) {
+  e.preventDefault();
 
-      const from = Number(e.dataTransfer.getData("text/plain"));
-      const to = Number(item.dataset.index);
+  const from = Number(e.dataTransfer.getData("text/plain"));
+  const to = Number(item.dataset.index);
 
-      if (from === to || !allPhotos[from]) return;
+  if (from === to || !allPhotos[from]) return;
 
-      const moved = allPhotos.splice(from, 1)[0];
-      allPhotos.splice(to, 0, moved);
+  const moved = allPhotos.splice(from, 1)[0];
+  allPhotos.splice(to, 0, moved);
 
-      existingProductImages = allPhotos
-        .filter(p => p.type === "existing")
-        .map(p => p.value);
+  existingProductImages = allPhotos
+    .filter(p => p.type === "existing")
+    .map(p => p.value);
 
-      selectedProductFiles = allPhotos
-        .filter(p => p.type === "new")
-        .map(p => p.value);
+  selectedProductFiles = allPhotos
+    .filter(p => p.type === "new")
+    .map(p => p.value);
 
-      renderProductImagePreview();
-    });
+  renderProductImagePreview();
+});
+
+// Mobile touch drag
+item.style.touchAction = "none";
+
+let touchDragging = false;
+let touchFrom = index;
+
+item.addEventListener("touchstart", function(e) {
+  if (e.target.closest(".remove-product-photo")) return;
+
+  e.preventDefault();
+
+  touchDragging = true;
+  touchFrom = Number(item.dataset.index);
+  item.style.opacity = "0.4";
+}, { passive: false });
+
+item.addEventListener("touchmove", function(e) {
+  if (!touchDragging) return;
+
+  e.preventDefault();
+}, { passive: false });
+
+item.addEventListener("touchend", function(e) {
+  if (!touchDragging) return;
+
+  touchDragging = false;
+  item.style.opacity = "1";
+
+  const touch = e.changedTouches[0];
+
+  const target = document.elementFromPoint(
+    touch.clientX,
+    touch.clientY
+  );
+
+  const targetItem = target?.closest(".product-photo-item");
+
+  if (!targetItem || !preview.contains(targetItem)) return;
+
+  const from = touchFrom;
+  const to = Number(targetItem.dataset.index);
+
+  if (from === to || !allPhotos[from]) return;
+
+  const moved = allPhotos.splice(from, 1)[0];
+  allPhotos.splice(to, 0, moved);
+
+  existingProductImages = allPhotos
+    .filter(p => p.type === "existing")
+    .map(p => p.value);
+
+  selectedProductFiles = allPhotos
+    .filter(p => p.type === "new")
+    .map(p => p.value);
+
+  renderProductImagePreview();
+});
+
+item.addEventListener("touchcancel", function() {
+  touchDragging = false;
+  item.style.opacity = "1";
+});
 
     preview.appendChild(item);
   });
