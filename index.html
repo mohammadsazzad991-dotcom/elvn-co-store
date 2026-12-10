@@ -1946,6 +1946,7 @@ async function enableOrderNotifications() {
 let selectedProductFiles = [];
 let previewObjectUrls = [];
 
+
 function renderProductImagePreview() {
   const preview = document.getElementById("productImagePreview");
   if (!preview) return;
@@ -1965,16 +1966,31 @@ function renderProductImagePreview() {
     item.dataset.index = index;
 
     item.style.cssText =
-      "border:2px solid #ddd;border-radius:8px;padding:5px;background:white;cursor:grab;";
+      "position:relative;border:2px solid #ddd;border-radius:8px;padding:5px;background:white;cursor:grab;";
 
     item.innerHTML = `
       <img src="${url}"
         style="width:100%;height:110px;object-fit:contain;">
 
+      <button type="button"
+        class="remove-product-photo"
+        style="position:absolute;top:5px;right:5px;width:26px;height:26px;border:none;border-radius:50%;background:#e00000;color:white;font-size:17px;font-weight:bold;cursor:pointer;z-index:2;">
+        ×
+      </button>
+
       <div style="text-align:center;font-size:12px;font-weight:bold;margin-top:5px;">
         Photo ${index + 1} ${index === 0 ? "(MAIN)" : ""}
       </div>
     `;
+
+    item.querySelector(".remove-product-photo")
+      .addEventListener("click", function(e) {
+        e.stopPropagation();
+
+        selectedProductFiles.splice(index, 1);
+
+        renderProductImagePreview();
+      });
 
     item.addEventListener("dragstart", function(e) {
       e.dataTransfer.setData("text/plain", String(index));
@@ -2008,30 +2024,27 @@ function renderProductImagePreview() {
 }
 
 
+
 function previewProductImages(event) {
   const files = Array.from(event.target.files || []);
-
-  if (files.length > 5) {
-    alert("Maximum 5 photos allowed!");
-
-    event.target.value = "";
-    selectedProductFiles = [];
-    renderProductImagePreview();
-    return;
-  }
+  const input = event.target;
 
   if (files.some(file => !file.type.startsWith("image/"))) {
     alert("Please select image files only!");
-    event.target.value = "";
-    selectedProductFiles = [];
-    renderProductImagePreview();
+    input.value = "";
     return;
   }
 
-  selectedProductFiles = files;
+  if (selectedProductFiles.length + files.length > 5) {
+    alert("Maximum 5 photos allowed!");
+    input.value = "";
+    return;
+  }
+
+  selectedProductFiles.push(...files);
+  input.value = "";
   renderProductImagePreview();
 }
-
 
 async function addProduct() {
   const files = [...selectedProductFiles];
