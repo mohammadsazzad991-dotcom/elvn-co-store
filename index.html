@@ -2149,17 +2149,24 @@ async function saveProduct() {
     product.image_url = imageUrls[0];
 
     let result;
+if (editingProductId) {
+  result = await db.from("products")
+    .update(product)
+    .eq("id", editingProductId)
+    .select();
 
-    if (editingProductId) {
-      result = await db.from("products")
-        .update(product)
-        .eq("id", editingProductId);
-    } else {
-      result = await db.from("products")
-        .insert([product]);
-    }
+  if (result.error) throw result.error;
 
-    if (result.error) throw result.error;
+  if (!result.data || result.data.length === 0) {
+    throw new Error("No product updated. Check Supabase UPDATE permission (RLS).");
+  }
+} else {
+  result = await db.from("products")
+    .insert([product]);
+
+  if (result.error) throw result.error;
+}
+
 
     alert(editingProductId
       ? "Product updated successfully!"
